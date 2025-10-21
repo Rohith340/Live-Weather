@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Weather Monitor</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Load Lucide Icons for aesthetic appeal -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="p-4">
+    <div id="weather-card" class="bg-white p-6 md:p-8 rounded-2xl shadow-2xl w-full max-w-md mx-auto transition-all duration-300 transform scale-100 hover:scale-[1.01] overflow-hidden">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 flex items-center justify-center">
+            <i data-lucide="cloud-lightning" class="w-6 h-6 mr-3 text-blue-500"></i>
+            Global Weather
+        </h1>
+
+        <!-- Search Section -->
+        <div class="flex space-x-3 mb-6">
+            <input type="text" id="city-input" placeholder="Enter city name (e.g., Tokyo, London)"
+                   class="flex-grow p-3 border border-gray-300 rounded-xl focus:ring-blue-500 focus:border-blue-500 transition duration-150 shadow-inner"
+                   onkeydown="if(event.key === 'Enter') getWeather()">
+            <button onclick="getWeather()" id="search-button"
+                    class="bg-blue-600 text-white p-3 rounded-xl font-semibold shadow-lg hover:bg-blue-700 transition duration-150 transform hover:scale-[1.02] active:scale-95 flex items-center justify-center">
+                <i data-lucide="search" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Weather Display Section -->
+        <div id="loading" class="text-center text-blue-500 font-medium hidden">Fetching weather data...</div>
+        <div id="error-message" class="text-center text-red-500 font-medium hidden"></div>
+
+        <div id="weather-display" class="hidden text-center mt-4 p-4 bg-blue-50 rounded-xl border border-blue-200">
+            <p id="city-name" class="text-2xl font-bold text-gray-800 mb-1"></p>
+
+            <div class="flex flex-col items-center justify-center py-4">
+                <span id="weather-icon" class="text-7xl mb-2">☀️</span>
+                <p id="temperature" class="text-6xl font-extrabold text-blue-600 mb-0 leading-none"></p>
+                <p id="description" class="text-lg text-gray-600 capitalize"></p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 text-sm text-gray-700 mt-4 border-t pt-4">
+                <div class="flex flex-col items-center p-2 bg-white rounded-lg shadow-sm">
+                    <i data-lucide="droplets" class="w-5 h-5 text-sky-500"></i>
+                    <p class="font-semibold mt-1">Humidity</p>
+                    <span id="humidity-value" class="text-md font-bold">--%</span>
+                </div>
+                <div class="flex flex-col items-center p-2 bg-white rounded-lg shadow-sm">
+                    <i data-lucide="wind" class="w-5 h-5 text-gray-500"></i>
+                    <p class="font-semibold mt-1">Wind Speed</p>
+                    <span id="wind-value" class="text-md font-bold">-- m/s</span>
+                </div>
+                <div class="flex flex-col items-center p-2 bg-white rounded-lg shadow-sm">
+                    <i data-lucide="gauge" class="w-5 h-5 text-fuchsia-500"></i>
+                    <p class="font-semibold mt-1">Pressure</p>
+                    <span id="pressure-value" class="text-md font-bold">-- hPa</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Default Message -->
+        <div id="initial-message" class="text-center text-gray-500 mt-8 p-4 bg-gray-100 rounded-xl">
+            <i data-lucide="map-pin" class="w-6 h-6 mx-auto mb-2 text-gray-400"></i>
+            Start by entering a location above.
+        </div>
+    </div>
+
+    <script>
+        // --- Configuration ---
+        // Your OpenWeatherMap API key is now correctly set here.
+        const API_KEY = "f176b30a3cd1687cfa9f7b46a346e7d7"; 
+        const API_URL = "https://api.openweathermap.org/data/2.5/weather";
+
+        // --- DOM Elements ---
+        const cityInput = document.getElementById('city-input');
+        const searchButton = document.getElementById('search-button');
+        const weatherDisplay = document.getElementById('weather-display');
+        const loadingIndicator = document.getElementById('loading');
+        const errorMessage = document.getElementById('error-message');
+        const initialMessage = document.getElementById('initial-message');
+        
+        const cityName = document.getElementById('city-name');
+        const temperature = document.getElementById('temperature');
+        const description = document.getElementById('description');
+        const weatherIcon = document.getElementById('weather-icon');
+        const humidityValue = document.getElementById('humidity-value');
+        const windValue = document.getElementById('wind-value');
+        const pressureValue = document.getElementById('pressure-value');
+
+
+        /**
+         * Maps OpenWeatherMap icon codes to descriptive emojis.
+         * @param {string} iconCode - The icon ID from the API response (e.g., '01d').
+         * @returns {string} The corresponding emoji.
+         */
+        function getIconEmoji(iconCode) {
+            switch (iconCode.substring(0, 2)) {
+                case '01': return '☀️'; // Clear Sky
+                case '02': return '🌤️'; // Few Clouds
+                case '03': return '☁️'; // Scattered Clouds
+                case '04': return '☁️'; // Broken Clouds
+                case '09': return '🌧️'; // Shower Rain
+                case '10': return '🌦️'; // Rain
+                case '11': return '⛈️'; // Thunderstorm
+                case '13': return '🌨️'; // Snow
+                case '50': return '🌫️'; // Mist
+                default: return '❓'; // Unknown
+            }
+        }
+        
+        /**
+         * Handles the click/enter event to fetch weather data for the entered city.
+         */
+        async function getWeather() {
+            const city = cityInput.value.trim();
+
+            // The faulty API key check has been removed here.
+            // We only need to check if a city name was actually entered.
+
+            if (!city) {
+                displayError("Please enter a city name to search.");
+                return;
+            }
+
+            // Show loading state and hide previous results/errors
+            hideAllSections();
+            loadingIndicator.classList.remove('hidden');
+
+            const url = `${API_URL}?q=${city}&appid=${API_KEY}&units=metric`;
+
+            // Function to wait and retry fetch with exponential backoff
+            const fetchWithRetry = async (url, attempts = 3) => {
+                for (let i = 0; i < attempts; i++) {
+                    try {
+                        const response = await fetch(url);
+                        return response;
+                    } catch (error) {
+                        if (i === attempts - 1) throw error;
+                        // Exponential backoff delay
+                        await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000));
+                    }
+                }
+            };
+            
+            try {
+                const response = await fetchWithRetry(url);
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayWeather(data);
+                } else {
+                    // Handle API errors (e.g., city not found)
+                    const message = data.message || "City not found. Please check the spelling.";
+                    displayError(message);
+                }
+
+            } catch (error) {
+                console.error("Fetch error:", error);
+                displayError("Could not connect to the weather service. Please try again later.");
+            } finally {
+                loadingIndicator.classList.add('hidden');
+                // Re-render Lucide icons after DOM update (important for cross-browser compatibility)
+                lucide.createIcons(); 
+            }
+        }
+
+        /**
+         * Updates the DOM with the fetched weather data.
+         * @param {object} data - The weather data object from the API.
+         */
+        function displayWeather(data) {
+            weatherDisplay.classList.remove('hidden');
+            errorMessage.classList.add('hidden');
+            initialMessage.classList.add('hidden');
+
+            // Location
+            cityName.textContent = `${data.name}, ${data.sys.country}`;
+
+            // Main Weather Info
+            temperature.innerHTML = `${Math.round(data.main.temp)}<span class="text-4xl align-top">°C</span>`;
+            description.textContent = data.weather[0].description;
+            // The icon code is used to select the correct emoji
+            weatherIcon.textContent = getIconEmoji(data.weather[0].icon);
+
+            // Details
+            humidityValue.textContent = `${data.main.humidity}%`;
+            windValue.textContent = `${data.wind.speed.toFixed(1)} m/s`;
+            pressureValue.textContent = `${data.main.pressure} hPa`;
+        }
+
+        /**
+         * Displays an error message and hides the weather display.
+         * @param {string} message - The error message to show.
+         */
+        function displayError(message) {
+            weatherDisplay.classList.add('hidden');
+            errorMessage.classList.remove('hidden');
+            errorMessage.textContent = `Error: ${message}`;
+            initialMessage.classList.add('hidden');
+        }
+
+        /**
+         * Hides all display sections.
+         */
+        function hideAllSections() {
+            weatherDisplay.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            initialMessage.classList.add('hidden');
+        }
+
+        // Initialize Lucide icons on load
+        window.onload = () => {
+            lucide.createIcons();
+        };
+
+    </script>
+</body>
+</html>
